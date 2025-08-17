@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>????? ??? ????? ??????</title>
+    <link href="https://cdn.fontcdn.ir/Vazir/Vazir.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Vazir', Arial, sans-serif; direction: rtl; margin: 0; background: #f0f4f8; }
+        .header { background: #2c3e50; color: white; padding: 20px; text-align: center; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        .report-form, .pdf-section, .admin-dashboard { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .report-form input, .report-form textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        .report-form button { background: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+        .pdf-list { display: grid; gap: 10px; }
+        .pdf-item { padding: 10px; background: #ecf0f1; border-radius: 5px; }
+        .pdf-item a { color: #3498db; text-decoration: none; }
+        .admin-dashboard { display: none; }
+        .error { color: red; text-align: center; margin-top: 50px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>????? ??? ????? ??????</h1>
+    </div>
+    <div class="container">
+        <div class="report-form">
+            <h2>??? ????? ??????</h2>
+            <input type="text" id="student-name" placeholder="??? ?????????">
+            <input type="number" id="pages-read" placeholder="????? ????? ??????????">
+            <textarea id="report-details" placeholder="??????? (????? ?? ???? ???????)"></textarea>
+            <button onclick="submitReport()">????? ?????</button>
+        </div>
+        <div class="pdf-section">
+            <h2>???????? ????</h2>
+            <div class="pdf-list" id="pdf-list"></div>
+            <div class="admin-upload" id="admin-upload" style="display: none;">
+                <h3>????? PDF ????</h3>
+                <input type="file" id="pdf-file" accept=".pdf">
+                <button onclick="uploadPDF()">?????</button>
+            </div>
+        </div>
+        <div class="admin-dashboard" id="admin-dashboard">
+            <h2>????????? ???????????</h2>
+            <div id="report-list"></div>
+        </div>
+    </div>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = urlParams.get('token');
+        if (token !== 'xyz123' && token !== 'xyz123-admin') {
+            document.body.innerHTML = '<h1 class="error">?????? ???????! ???? ????? ???? ????.</h1>';
+            return;
+        }
+        const isAdmin = token === 'xyz123-admin';
+        if (isAdmin) {
+            document.getElementById('admin-upload').style.display = 'block';
+            document.getElementById('admin-dashboard').style.display = 'block';
+        }
+
+        async function submitReport() {
+            const name = document.getElementById('student-name').value;
+            const pages = document.getElementById('pages-read').value;
+            const details = document.getElementById('report-details').value;
+            if (name && pages && details) {
+                const report = { name, pages, details, date: new Date().toISOString() };
+                try {
+                    const response = await fetch('BACKEND_URL/api/reports', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(report)
+                    });
+                    if (response.ok) {
+                        alert('????? ??? ??!');
+                        if (isAdmin) loadReports();
+                    } else {
+                        alert('??? ?? ??? ?????!');
+                    }
+                } catch (error) {
+                    alert('???: ' + error.message);
+                }
+            } else {
+                alert('????? ??? ?????? ?? ?? ????!');
+            }
+        }
+
+        async function uploadPDF() {
+            const fileInput = document.getElementById('pdf-file');
+            const file = fileInput.files[0];
+            if (file) {
+                const formData = new FormData();
+                formData.append('pdf', file);
+                try {
+                    const response = await fetch('BACKEND_URL/api/upload-pdf', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    if (response.ok) {
+                        alert('???? PDF ????? ??!');
+                        loadPDFs();
+                    } else {
+                        alert('??? ?? ????? ????!');
+                    }
+                } catch (error) {
+                    alert('???: ' + error.message);
+                }
+            }
+        }
+
+        async function loadReports() {
+            try {
+                const response = await fetch('BACKEND_URL/api/reports');
+                const reports = await response.json();
+                const reportList = document.getElementById('report-list');
+                reportList.innerHTML = reports.map(report => `
+                    <p>${report.name} - ${report.pages} ???? - ${report.details} - ${new Date(report.date).toLocaleDateString('fa-IR')}</p>
+                `).join('');
+            } catch (error) {
+                console.error('??? ?? ??? ????????:', error);
+            }
+        }
+
+        async function loadPDFs() {
+            try {
+                const response = await fetch('BACKEND_URL/api/pdfs');
+                const pdfs = await response.json();
+                const pdfList = document.getElementById('pdf-list');
+                pdfList.innerHTML = pdfs.map(pdf => `
+                    <div class="pdf-item">
+                        <a href="${pdf.url}" download>${pdf.name}</a>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('??? ?? ??? PDF??:', error);
+            }
+        }
+
+        if (isAdmin) loadReports();
+        loadPDFs();
+    </script>
+</body>
+</html>
